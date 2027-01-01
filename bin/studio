@@ -1,0 +1,48 @@
+#!/bin/zsh -f
+# Stava Studio: start | stop | status | key | codex-login
+ROOT="${0:A:h:h}"; DATA="${STUDIO_HOME:-$HOME/.stava-studio}"; PORT="${STUDIO_PORT:-4318}"; URL="http://localhost:$PORT"
+mkdir -p "$DATA"; chmod 700 "$DATA"
+ping() { /usr/bin/curl -sf -m 2 "$URL/api/ping" 2>/dev/null | /usr/bin/grep -q '"app":"stava-studio"'; }
+alert() { /usr/bin/osascript -e 'on run a' -e 'display alert "Stava Studio" message (item 1 of a)' -e 'end run' "$1" >/dev/null; }
+find_node() {
+  local n
+  for n in "$(command -v node)" "$HOME"/.nvm/versions/node/v*/bin/node(NnOn) /opt/homebrew/bin/node /usr/local/bin/node; do
+    [[ -x "$n" ]] && "$n" -e 'process.exit(+process.versions.node.split(".")[0]>=24?0:1)' 2>/dev/null && { print -r -- "$n"; return; }
+  done; return 1
+}
+case "${1:-start}" in
+  start)
+    if ! ping; then
+      NODE="$(find_node)" || { alert "Node.js 24 or newer was not found."; exit 1; }
+      cd "$ROOT" || exit 1
+      [[ -f "$DATA/studio.log" ]] && tail -c 2000000 "$DATA/studio.log" > "$DATA/studio.log.1" && : > "$DATA/studio.log"
+      nohup "$NODE" --disable-warning=ExperimentalWarning server/main.ts >> "$DATA/studio.log" 2>&1 </dev/null &!
+      for i in {1..60}; do ping && break; sleep 0.25; done
+      ping || { alert "The Studio could not start. See $DATA/studio.log"; exit 1; }
+    fi
+    [[ "$2" == "--no-open" ]] || /usr/bin/open "$URL" ;;
+  stop)
+    PID="$(/usr/bin/curl -sf -m 2 "$URL/api/ping" | /usr/bin/sed -nE 's/.*"app":"stava-studio","pid":([0-9]+).*/\1/p')"
+    [[ -n "$PID" ]] || { echo "Not running"; exit 0; }
+    kill -TERM "$PID"; for i in {1..120}; do ping || { echo "Stopped"; exit 0; }; sleep 0.25; done; echo "Still closing"; exit 1 ;;
+  status) ping && echo "Running at $URL" || echo "Not running" ;;
+  key)
+    KEY="$DATA/anthropic-api-key"
+    if [[ "$2" == "--remove" ]]; then rm -f "$KEY"; echo "Key removed from this computer."; exit 0; fi
+    echo "API keys are billed per use by Anthropic. Create one, and set a spending limit, at https://platform.claude.com"
+    read -rs "k?Paste your Anthropic API key (it is not shown): "; echo
+    [[ "$k" == sk-ant-* ]] || { echo "That does not look like an Anthropic API key. Nothing was saved."; exit 1; }
+    (umask 077; print -r -- "$k" > "$KEY"); chmod 600 "$KEY"
+    echo "Saved in $KEY. In the Studio, turn on Allow paid API usage in Settings, then press Test connection." ;;
+  codex-login)
+    export CODEX_HOME="$DATA/codex"; mkdir -p "$CODEX_HOME"; chmod 700 "$CODEX_HOME"
+    NODE="$(find_node)" || { echo "Node.js 24 or newer was not found."; exit 1; }
+    CODEX="$ROOT/node_modules/@openai/codex/bin/codex.js"
+    [[ -f "$CODEX" ]] || { echo "Run bin/setup first."; exit 1; }
+    if [[ "$2" == "--api-key" ]]; then
+      echo "API keys are billed per use by OpenAI. Set a spending limit in your OpenAI account."
+      read -rs "k?Paste your OpenAI API key (it is not shown): "; echo
+      print -r -- "$k" | "$NODE" "$CODEX" login --with-api-key
+    else "$NODE" "$CODEX" login; fi ;;
+  *) echo "Usage: studio start | stop | status | key [--remove] | codex-login [--api-key]"; exit 2 ;;
+esac

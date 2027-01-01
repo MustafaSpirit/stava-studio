@@ -1,0 +1,15 @@
+#!/bin/zsh -f
+# Installs dependencies and builds the dashboard. Pass --launcher to also add the app to ~/Applications and the Desktop.
+set -e
+cd "${0:A:h:h}"
+[[ "$(uname)" == Darwin ]] || { echo "Stava Studio currently runs on macOS only."; exit 1; }
+command -v git >/dev/null || { echo "Git is missing. Run: xcode-select --install"; exit 1; }
+command -v node >/dev/null && node -e 'process.exit(+process.versions.node.split(".")[0]>=24?0:1)' || { echo "Install Node.js 24 or newer from https://nodejs.org, then run this again."; exit 1; }
+npm ci
+npm run build
+[[ "$1" == "--launcher" ]] && bin/install-launcher
+echo "
+Ready. Next:
+  1. bin/studio codex-login    sign in to Codex
+  2. bin/studio key            add your Anthropic API key (billed per use)
+  3. bin/studio start          open the dashboard"
