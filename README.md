@@ -2,7 +2,7 @@
 
 A local macOS app in which an OpenAI Codex agent manages a Claude agent. You describe the outcome. Codex plans, assigns and reviews. Claude writes the code. You watch the conversation and can step in at any time.
 
-**Beta.** It works on real repositories, but long sessions have had little testing. Review every branch before you merge it.
+**Beta.** The automated tests pass, but this public edition has not yet completed a full assignment with live, paid agents. The private version it is based on has. Expect rough edges, start with a test repository and a low spending limit, and review every branch before you merge it. Please [report problems](https://github.com/MustafaSpirit/stava-studio/issues).
 
 ![A finished assignment, shown with demo data](docs/screenshots/session.jpg)
 
@@ -17,9 +17,11 @@ Read [SECURITY.md](SECURITY.md) for the full picture.
 
 ## Install
 
-You need macOS, Git and [Node.js 24 or newer](https://nodejs.org). In the project folder:
+You need macOS, Git and [Node.js 24 or newer](https://nodejs.org).
 
 ```bash
+git clone https://github.com/MustafaSpirit/stava-studio.git
+cd stava-studio
 bin/setup --launcher
 ```
 
